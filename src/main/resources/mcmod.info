@@ -1,0 +1,16 @@
+[
+  {
+    "modid": "rodmacro",
+    "name": "Rod Macro",
+    "description": "Single-action rod-cast macro for 1.8.9 PvP practice. Press a key once -> swap to slot 3, right-click rod, swap back after a configurable delay.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "",
+    "updateUrl": "",
+    "authorList": ["private"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]
