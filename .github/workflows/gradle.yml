@@ -19,20 +19,23 @@ jobs:
           java-version: '8'
 
       # 直接下载官方 1.8.9 的 Forge 开发包，跳过 ForgeGradle 的反编译
-      - name: Download Forge 1.8.9 Libraries
+            - name: Download Forge 1.8.9 Libraries
         run: |
           mkdir -p libs
           cd libs
+          # Forge 通用包（这个地址通常是有效的）
           wget -q https://maven.minecraftforge.net/net/minecraftforge/forge/1.8.9-11.15.1.2318-1.8.9/forge-1.8.9-11.15.1.2318-1.8.9-universal.jar
-          wget -q https://libraries.minecraft.net/net/minecraft/client/1.8.9/client-1.8.9.jar
           
-          # 下载必要的 Maven 依赖
+          # 修正后的 Minecraft 客户端下载地址
+          wget -q https://piston-data.mojang.com/v1/objects/3870888a6c3d349d3771a3e9d16c9bf5e076b908/client.jar -O client-1.8.9.jar
+          
+          # 必要的 Maven 依赖
           wget -q https://repo1.maven.org/maven2/com/google/code/gson/gson/2.2.4/gson-2.2.4.jar
           wget -q https://repo1.maven.org/maven2/com/google/guava/guava/18.0/guava-18.0.jar
           wget -q https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-api/2.0-beta9/log4j-api-2.0-beta9.jar
           wget -q https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-core/2.0-beta9/log4j-core-2.0-beta9.jar
           
-          # 下载旧版 MCP 映射和反编译工具（用于编译时需要）
+          # 修正后的 MCP 映射包路径
           wget -q https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_stable/22-1.8.9/mcp_stable-22-1.8.9.zip
           
           cd ..
