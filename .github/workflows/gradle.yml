@@ -45,7 +45,6 @@ jobs:
           minecraft {
               version = "1.8-11.14.1.1334"
               runDir = "run"
-              // 使用 1.8 的映射
               mappings = "snapshot_20141001"
           }
 
@@ -69,6 +68,27 @@ jobs:
           cat << 'EOF' > gradle.properties
           org.gradle.jvmargs=-Xmx3G -Dfile.encoding=UTF-8
           EOF
+
+      # 核心绝杀：直接修改 Gradle 缓存里 ForgeGradle 的源码，把失效的下载链接替换成最新可用地址
+      - name: Patch ForgeGradle Download URL
+        run: |
+          # 第一次运行 gradle 触发下载 ForgeGradle 的 jar 包
+          ./gradle-2.14.1/bin/gradle build --no-daemon || true
+          
+          # 找到下载的 ForgeGradle jar 并解压
+          JAR_PATH=$(find ~/.gradle/caches -name "ForgeGradle-1.2-*.jar" | head -n 1)
+          mkdir -p /tmp/fg-patch && cd /tmp/fg-patch
+          unzip -q $JAR_PATH
+          
+          # 搜索并替换所有的旧 S3 下载地址
+          # 替换客户端下载地址
+          find . -type f -name "*.class" -exec sed -i 's|http://s3.amazonaws.com/Minecraft.Download/versions/|https://piston-meta.mojang.com/versions/|g' {} +
+          # 替换 JSON 下载地址
+          find . -type f -name "*.class" -exec sed -i 's|https://s3.amazonaws.com/Minecraft.Download/versions/|https://piston-meta.mojang.com/versions/|g' {} +
+
+          # 重新打包替换原文件
+          jar cf $JAR_PATH .
+          cd $GITHUB_WORKSPACE
 
       - name: Build with Gradle
         run: ./gradle-2.14.1/bin/gradle build --no-daemon --refresh-dependencies
