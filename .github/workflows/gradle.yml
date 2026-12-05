@@ -18,15 +18,12 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
 
-      # 暴力下载并解压 Gradle 2.14.1（ForgeGradle 1.2 的黄金搭档）
       - name: Download and Extract Gradle 2.14.1
         run: |
           wget -q https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
           unzip -q gradle-2.14.1-bin.zip
-          echo "Gradle version:" 
-          ./gradle-2.14.1/bin/gradle -v
 
-      # 覆盖 build.gradle，确保没有被本地文件干扰
+      # 覆盖 build.gradle，强制指定 1.8.9 的映射
       - name: Overwrite build.gradle
         run: |
           cat << 'EOF' > build.gradle
@@ -50,6 +47,8 @@ jobs:
           minecraft {
               version = "1.8.9-11.15.1.2318-1.8.9"
               runDir = "run"
+              // 【核心修复】：强制使用 1.8.9 的 stable_22 映射
+              mappings = "stable_22"
           }
 
           processResources {
@@ -67,11 +66,16 @@ jobs:
           }
           EOF
 
-      # 使用绝对路径的 gradle-2.14.1 运行
+      # 顺便把可能捣乱的 gradle.properties 覆盖掉，防止它里面硬编码了旧映射
+      - name: Overwrite gradle.properties
+        run: |
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2G
+          EOF
+
       - name: Setup decomp workspace
         run: ./gradle-2.14.1/bin/gradle setupDecompWorkspace --no-daemon
 
-      # 构建 jar
       - name: Build with Gradle
         run: ./gradle-2.14.1/bin/gradle build --no-daemon
 
