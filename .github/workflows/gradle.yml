@@ -18,13 +18,15 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
 
-      # 降级到 Gradle 2.14.1，这是 ForgeGradle 1.2 最完美的搭档
-      - name: Setup Gradle 2.14.1
-        uses: gradle/gradle-build-action@v2
-        with:
-          gradle-version: 2.14.1
+      # 暴力下载并解压 Gradle 2.14.1（ForgeGradle 1.2 的黄金搭档）
+      - name: Download and Extract Gradle 2.14.1
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
+          unzip -q gradle-2.14.1-bin.zip
+          echo "Gradle version:" 
+          ./gradle-2.14.1/bin/gradle -v
 
-      # 在 CI 里重新写入最标准的老版本 build.gradle
+      # 覆盖 build.gradle，确保没有被本地文件干扰
       - name: Overwrite build.gradle
         run: |
           cat << 'EOF' > build.gradle
@@ -65,12 +67,13 @@ jobs:
           }
           EOF
 
-      # 直接用 gradle 跑，不再依赖 ./gradlew
+      # 使用绝对路径的 gradle-2.14.1 运行
       - name: Setup decomp workspace
-        run: gradle setupDecompWorkspace --no-daemon
+        run: ./gradle-2.14.1/bin/gradle setupDecompWorkspace --no-daemon
 
+      # 构建 jar
       - name: Build with Gradle
-        run: gradle build --no-daemon
+        run: ./gradle-2.14.1/bin/gradle build --no-daemon
 
       - name: Upload Built Jar
         uses: actions/upload-artifact@v4
