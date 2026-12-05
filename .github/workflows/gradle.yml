@@ -23,13 +23,13 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
           unzip -q gradle-2.14.1-bin.zip
 
-      # 覆盖 build.gradle，使用 1.8 允许的最高版本号来绕过检测
       - name: Overwrite build.gradle
         run: |
           cat << 'EOF' > build.gradle
           buildscript {
               repositories {
                   mavenCentral()
+                  maven { url = "https://maven.aliyun.com/repository/public" }
                   maven { url = "https://maven.minecraftforge.net/" }
                   maven { url = "https://repo.spongepowered.org/maven" }
               }
@@ -45,8 +45,8 @@ jobs:
           archivesBaseName = "rodmacro"
 
           minecraft {
-              // 核心修改：伪装成 1.8.9 允许的早期 Forge 版本
-              version = "1.8.9-11.14.3.1503-1.8.9"
+              // 降级到严格小于 11.14.3.1503 的版本
+              version = "1.8.9-11.14.1.1334-1.8.9"
               runDir = "run"
               mappings = "stable_22"
           }
@@ -69,15 +69,15 @@ jobs:
       - name: Overwrite gradle.properties
         run: |
           cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2G
+          org.gradle.jvmargs=-Xmx3G -Dfile.encoding=UTF-8
           EOF
 
       - name: Setup decomp workspace
         run: ./gradle-2.14.1/bin/gradle setupDecompWorkspace --no-daemon
 
-      # 注意：这里换成了 build，不再依赖 setupDecomp 的结果
+      # 添加 --refresh-dependencies 强制刷新依赖
       - name: Build with Gradle
-        run: ./gradle-2.14.1/bin/gradle build --no-daemon
+        run: ./gradle-2.14.1/bin/gradle build --no-daemon --refresh-dependencies
 
       - name: Upload Built Jar
         uses: actions/upload-artifact@v4
