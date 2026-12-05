@@ -18,13 +18,54 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
 
-      # 改用 setup-gradle，它自带了各种版本的 Gradle 二进制文件
-      - name: Setup Gradle
+      # 降级到 Gradle 2.14.1，这是 ForgeGradle 1.2 最完美的搭档
+      - name: Setup Gradle 2.14.1
         uses: gradle/gradle-build-action@v2
         with:
-          gradle-version: 4.10.3
+          gradle-version: 2.14.1
 
-      # 关键的修改：用 gradle 直接执行 build，它会自动生成 gradlew，不需要我们手动写 chmod
+      # 在 CI 里重新写入最标准的老版本 build.gradle
+      - name: Overwrite build.gradle
+        run: |
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories {
+                  mavenCentral()
+                  maven { url = "https://maven.minecraftforge.net/" }
+                  maven { url = "https://repo.spongepowered.org/maven" }
+              }
+              dependencies {
+                  classpath 'net.minecraftforge.gradle:ForgeGradle:1.2-SNAPSHOT'
+              }
+          }
+
+          apply plugin: 'forge'
+
+          version = "1.0.0"
+          group = "com.rodmacro"
+          archivesBaseName = "rodmacro"
+
+          minecraft {
+              version = "1.8.9-11.15.1.2318-1.8.9"
+              runDir = "run"
+          }
+
+          processResources {
+              inputs.property "version", project.version
+              inputs.property "mcversion", project.minecraft.version
+
+              from(sourceSets.main.resources.srcDirs) {
+                  include 'mcmod.info'
+                  expand 'version':project.version, 'mcversion':project.minecraft.version
+              }
+                  
+              from(sourceSets.main.resources.srcDirs) {
+                  exclude 'mcmod.info'
+              }
+          }
+          EOF
+
+      # 直接用 gradle 跑，不再依赖 ./gradlew
       - name: Setup decomp workspace
         run: gradle setupDecompWorkspace --no-daemon
 
