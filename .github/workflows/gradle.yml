@@ -18,52 +18,87 @@ jobs:
           distribution: 'temurin'
           java-version: '8'
 
-      # 直接下载官方 1.8.9 的 Forge 开发包，跳过 ForgeGradle 的反编译
-            - name: Download Forge 1.8.9 Libraries
+      - name: Download and Extract Gradle 2.14.1
         run: |
-          mkdir -p libs
-          cd libs
-          # Forge 通用包（这个地址通常是有效的）
-          wget -q https://maven.minecraftforge.net/net/minecraftforge/forge/1.8.9-11.15.1.2318-1.8.9/forge-1.8.9-11.15.1.2318-1.8.9-universal.jar
-          
-          # 修正后的 Minecraft 客户端下载地址
-          wget -q https://piston-data.mojang.com/v1/objects/3870888a6c3d349d3771a3e9d16c9bf5e076b908/client.jar -O client-1.8.9.jar
-          
-          # 必要的 Maven 依赖
-          wget -q https://repo1.maven.org/maven2/com/google/code/gson/gson/2.2.4/gson-2.2.4.jar
-          wget -q https://repo1.maven.org/maven2/com/google/guava/guava/18.0/guava-18.0.jar
-          wget -q https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-api/2.0-beta9/log4j-api-2.0-beta9.jar
-          wget -q https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-core/2.0-beta9/log4j-core-2.0-beta9.jar
-          
-          # 修正后的 MCP 映射包路径
-          wget -q https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_stable/22-1.8.9/mcp_stable-22-1.8.9.zip
-          
-          cd ..
+          wget -q https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
+          unzip -q gradle-2.14.1-bin.zip
 
-      - name: Compile Mod with javac
+      # 【核心绝杀】手动伪造缓存，绕过 Mojang 废弃的旧下载链接
+      - name: Pre-populate ForgeGradle Cache
         run: |
-          # 将所有的 jar 包放入 classpath
-          CP="libs/forge-1.8.9-11.15.1.2318-1.8.9-universal.jar:libs/client-1.8.9.jar:libs/gson-2.2.4.jar:libs/guava-18.0.jar:libs/log4j-api-2.0-beta9.jar:libs/log4j-core-2.0-beta9.jar"
+          # 1. 下载官方的 1.8.9 客户端
+          wget -q https://piston-data.mojang.com/v1/objects/3870888a6c3d349d3771a3e9d16c9bf5e076b908/client.jar -O 1.8.9.jar
           
-          # 创建输出目录
-          mkdir -p build/classes
+          # 2. 伪造 JSON 文件（ForgeGradle 需要读取这个 JSON 来获取资源列表）
+          cat << 'EOF' > 1.8.9.json
+          {
+            "id": "1.8.9",
+            "type": "release",
+            "time": "2015-12-09T14:06:12+00:00",
+            "releaseTime": "2015-12-09T14:06:12+00:00",
+            "assets": "1.8",
+            "assetIndex": { "id": "1.8", "url": "https://launchermeta.mojang.com/v1/packages/f6ad102bcaa53b1a58358f16e376d548d44933ec/1.8.json" },
+            "downloads": {
+              "client": { "url": "https://piston-data.mojang.com/v1/objects/3870888a6c3d349d3771a3e9d16c9bf5e076b908/client.jar" }
+            }
+          }
+          EOF
           
-          # 编译所有的 Java 源代码
-          find src/main/java -name "*.java" > sources.txt
-          javac -source 1.8 -target 1.8 -cp "$CP" -d build/classes @sources.txt
+          # 3. 将文件放到 ForgeGradle 缓存目录中
+          CACHE_DIR="$HOME/.gradle/caches/minecraft/net/minecraft/client/1.8.9"
+          mkdir -p "$CACHE_DIR"
+          cp 1.8.9.jar "$CACHE_DIR/1.8.9.jar"
+          cp 1.8.9.jar "$CACHE_DIR/1.8.9.jar" # 有时需要两份不同名字的
+          cp 1.8.9.json "$CACHE_DIR/1.8.9.json"
 
-      - name: Package into Jar
+      - name: Overwrite build.gradle
         run: |
-          mkdir -p build/libs
-          cd build/classes
-          # 将编译后的 class 文件和资源文件打包
-          jar cf ../libs/rodmacro-1.0.0.jar .
-          cd ../..
-          
-          # 把 mcmod.info 塞进 jar 包
-          cd src/main/resources
-          jar uf ../../../build/libs/rodmacro-1.0.0.jar mcmod.info || true
-          cd ../../..
+          cat << 'EOF' > build.gradle
+          buildscript {
+              repositories {
+                  mavenCentral()
+                  maven { url = "https://maven.minecraftforge.net/" }
+              }
+              dependencies {
+                  classpath 'net.minecraftforge.gradle:ForgeGradle:1.2-SNAPSHOT'
+              }
+          }
+
+          apply plugin: 'forge'
+
+          version = "1.0.0"
+          group = "com.rodmacro"
+          archivesBaseName = "rodmacro"
+
+          minecraft {
+              version = "1.8-11.14.1.1334"
+              runDir = "run"
+              mappings = "snapshot_20141001"
+          }
+
+          processResources {
+              inputs.property "version", project.version
+              inputs.property "mcversion", project.minecraft.version
+
+              from(sourceSets.main.resources.srcDirs) {
+                  include 'mcmod.info'
+                  expand 'version':project.version, 'mcversion':project.minecraft.version
+              }
+                  
+              from(sourceSets.main.resources.srcDirs) {
+                  exclude 'mcmod.info'
+              }
+          }
+          EOF
+
+      - name: Overwrite gradle.properties
+        run: |
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx3G -Dfile.encoding=UTF-8
+          EOF
+
+      - name: Build with Gradle
+        run: ./gradle-2.14.1/bin/gradle build --no-daemon --refresh-dependencies
 
       - name: Upload Built Jar
         uses: actions/upload-artifact@v4
