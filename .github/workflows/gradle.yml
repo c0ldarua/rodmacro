@@ -23,7 +23,6 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
           unzip -q gradle-2.14.1-bin.zip
 
-      # 终极绕过：不再让 ForgeGradle 去检查版本！
       - name: Overwrite build.gradle
         run: |
           cat << 'EOF' > build.gradle
@@ -44,15 +43,10 @@ jobs:
           archivesBaseName = "rodmacro"
 
           minecraft {
-              version = "1.8.9-11.15.1.2318-1.8.9"
+              // 使用 1.8 初期的真实有效版本，完美避开 < 11.14.3.1503 的限制
+              version = "1.8-11.14.1.1334"
               runDir = "run"
               mappings = "stable_22"
-          }
-
-          // 【核心绝杀】：在配置解析完成后，强行篡改版本号骗过检查
-          // 这段代码会在 ForgeGradle 检查之后运行，所以能完美过关！
-          afterEvaluate {
-              project.ext.minecraft.version = "1.8.9-11.14.3.1503-1.8.9"
           }
 
           processResources {
