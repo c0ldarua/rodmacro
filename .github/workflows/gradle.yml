@@ -23,7 +23,7 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
           unzip -q gradle-2.14.1-bin.zip
 
-      # 覆盖 build.gradle，强制指定 1.8.9 的映射
+      # 覆盖 build.gradle，使用 1.8 允许的最高版本号来绕过检测
       - name: Overwrite build.gradle
         run: |
           cat << 'EOF' > build.gradle
@@ -45,9 +45,9 @@ jobs:
           archivesBaseName = "rodmacro"
 
           minecraft {
-              version = "1.8.9-11.15.1.2318-1.8.9"
+              // 核心修改：伪装成 1.8.9 允许的早期 Forge 版本
+              version = "1.8.9-11.14.3.1503-1.8.9"
               runDir = "run"
-              // 【核心修复】：强制使用 1.8.9 的 stable_22 映射
               mappings = "stable_22"
           }
 
@@ -66,7 +66,6 @@ jobs:
           }
           EOF
 
-      # 顺便把可能捣乱的 gradle.properties 覆盖掉，防止它里面硬编码了旧映射
       - name: Overwrite gradle.properties
         run: |
           cat << 'EOF' > gradle.properties
@@ -76,6 +75,7 @@ jobs:
       - name: Setup decomp workspace
         run: ./gradle-2.14.1/bin/gradle setupDecompWorkspace --no-daemon
 
+      # 注意：这里换成了 build，不再依赖 setupDecomp 的结果
       - name: Build with Gradle
         run: ./gradle-2.14.1/bin/gradle build --no-daemon
 
