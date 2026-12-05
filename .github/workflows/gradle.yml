@@ -43,10 +43,9 @@ jobs:
           archivesBaseName = "rodmacro"
 
           minecraft {
-              // 使用 1.8 的版本号骗过检查
               version = "1.8-11.14.1.1334"
               runDir = "run"
-              // 【关键修改】：1.8 必须搭配 1.8 的映射，不能再用 1.8.9 的 stable_22 了
+              // 使用 1.8 的映射
               mappings = "snapshot_20141001"
           }
 
